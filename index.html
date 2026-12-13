@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090909">
+<title>Kupit / Prodat</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#151515;--panel2:#1d1d1d;--line:#292929;--muted:#999;--white:#f5f5f5;--accent:#d5d5d5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer}.app{max-width:760px;margin:auto;min-height:100dvh;padding:18px 16px 90px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.brand{font-size:21px;font-weight:800;letter-spacing:-.7px}.sub{color:var(--muted);font-size:11px;letter-spacing:1.5px;margin-top:3px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:7px 11px;color:#ccc;font-size:12px}
+h1{font-size:25px;letter-spacing:-.8px;margin:0 0 5px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted)}.small{font-size:12px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.btn{border:1px solid var(--line);background:var(--panel2);color:white;padding:11px 14px;border-radius:12px}.btn.primary{background:#eee;color:#111;border-color:#eee;font-weight:700}.btn:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;overflow:hidden}.cover{height:170px;background:linear-gradient(145deg,#292929,#111);display:flex;align-items:center;justify-content:center;color:#777;font-size:12px}.cardbody{padding:12px}.cardtitle{font-weight:700;margin-bottom:4px}.tag{display:inline-block;border:1px solid #333;border-radius:999px;padding:4px 8px;color:#bbb;font-size:11px;margin:7px 4px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;margin:13px 0}
+label{display:block;color:#bbb;font-size:12px;margin:13px 0 6px}input,textarea,select{width:100%;background:#0d0d0d;border:1px solid #333;border-radius:11px;color:white;padding:12px;outline:none}textarea{min-height:88px;resize:vertical}
+.row{display:flex;gap:9px}.row>*{flex:1}.hidden{display:none!important}.nav{position:fixed;bottom:0;left:0;right:0;background:#101010ed;border-top:1px solid var(--line);display:flex;justify-content:center;gap:8px;padding:10px 8px calc(10px + env(safe-area-inset-bottom));backdrop-filter:blur(15px)}.nav button{background:transparent;border:0;color:#999;padding:8px 12px;border-radius:10px;font-size:12px}.nav button.active{background:#252525;color:#fff}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.status{font-size:11px;color:#c9b98b}.notice{padding:12px;border-radius:12px;background:#1d1b16;color:#d6c99f;font-size:12px;margin:12px 0}
+.chatbox{height:220px;overflow:auto;background:#0d0d0d;border:1px solid var(--line);border-radius:12px;padding:12px}.bubble{max-width:85%;background:#242424;border-radius:12px;padding:9px 11px;margin:7px 0;font-size:13px}.bubble.me{margin-left:auto;background:#eee;color:#111}
+@media(min-width:600px){.cover{height:220px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div><div class="brand">Kupit / Prodat</div><div class="sub">CREATOR COLLABORATION</div></div><div class="pill" id="tgState">WEB PREVIEW</div></header>
+<main id="view"></main>
+</div>
+<nav class="nav">
+<button data-page="catalog" class="active">Каталог</button>
+<button data-page="profile">Моя анкета</button>
+<button data-page="messages">Сообщения</button>
+<button data-page="admin">Админ</button>
+</nav>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();document.getElementById('tgState').textContent='TELEGRAM';}
+const ADMIN_ID='5840852414';
+const defaultProfiles=[
+ {id:'demo1',name:'Автор №001',about:'Портфолио предметной и lifestyle-фотографии.',format:'Фото и видео',services:['Предметная съёмка','Lifestyle'],price:'Индивидуальные условия',status:'approved'},
+ {id:'demo2',name:'Автор №002',about:'Создание коротких видеороликов и визуальных историй.',format:'Видео',services:['Короткие ролики','Монтаж'],price:'Индивидуальные условия',status:'approved'}
+];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let profiles=load('kp_profiles',defaultProfiles), drafts=load('kp_drafts',[]), services=load('kp_services',['Предметная съёмка','Lifestyle-фотография','Короткие ролики','Монтаж']), messages=load('kp_messages',[]);
+let page='catalog';
+const save=()=>{localStorage.setItem('kp_profiles',JSON.stringify(profiles));localStorage.setItem('kp_drafts',JSON.stringify(drafts));localStorage.setItem('kp_services',JSON.stringify(services));localStorage.setItem('kp_messages',JSON.stringify(messages));};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function isAdmin(){return String(tg?.initDataUnsafe?.user?.id||'')===ADMIN_ID}
+function setPage(p){page=p;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>setPage(b.dataset.page));
+function render(){
+ const v=document.getElementById('view');
+ if(page==='catalog'){
+  v.innerHTML=`<h1>Каталог авторов</h1><div class="muted small">Публичные профили и портфолио</div><div class="grid" style="margin-top:18px">${profiles.filter(p=>p.status==='approved').map(p=>`<article class="card"><div class="cover">ПОРТФОЛИО</div><div class="cardbody"><div class="cardtitle">${esc(p.name)}</div><div class="muted small">${esc(p.format)}</div><p class="small">${esc(p.about)}</p><div>${(p.services||[]).map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</div><div class="small" style="margin-top:10px">${esc(p.price||'Условия обсуждаются')}</div><button class="btn" style="width:100%;margin-top:12px" onclick="openChat('${p.id}')">Написать</button></div></article>`).join('')||'<p class="muted">Пока нет опубликованных анкет.</p>'}</div>`;
+ }else if(page==='profile'){
+  const own=load('kp_own',null);
+  v.innerHTML=`<h1>Моя анкета</h1><p class="muted small">Заполните профиль автора. Изменения проходят модерацию перед публикацией.</p><div class="notice">Публикуйте только материалы, на которые у вас есть права и согласие всех изображённых людей. Не добавляйте интимные материалы.</div><div class="panel"><form id="profileForm"><label>Имя или псевдоним</label><input name="name" required maxlength="60" value="${esc(own?.name||'')}"><label>Описание</label><textarea name="about" maxlength="700" required>${esc(own?.about||'')}</textarea><label>Формат работы</label><select name="format"><option>Фото и видео</option><option>Фотография</option><option>Видео</option><option>Монтаж</option></select><label>Дополнительные услуги и специализации</label><div>${services.map((s,i)=>`<label style="display:flex;gap:9px;align-items:center"><input style="width:auto" type="checkbox" name="services" value="${esc(s)}" ${(own?.services||[]).includes(s)?'checked':''}> ${esc(s)}</label>`).join('')}</div><label>Условия оплаты</label><input name="price" value="${esc(own?.price||'Индивидуальные условия')}" maxlength="120"><button class="btn primary" style="width:100%;margin-top:16px">Отправить на модерацию</button></form></div>${own?`<div class="panel"><b>Текущий статус:</b> <span class="status">${esc(own.status==='approved'?'Опубликована':own.status==='pending'?'На проверке':'Изменения отклонены')}</span></div>`:''}`;
+  document.getElementById('profileForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const p={id:own?.id||'user_'+(tg?.initDataUnsafe?.user?.id||'preview'),name:f.get('name'),about:f.get('about'),format:f.get('format'),services:f.getAll('services'),price:f.get('price'),status:'pending'};localStorage.setItem('kp_own',JSON.stringify(p));drafts=drafts.filter(x=>x.id!==p.id);drafts.push(p);save();alert('Анкета отправлена на модерацию.');render()};
+ }else if(page==='messages'){
+  v.innerHTML=`<h1>Сообщения</h1><p class="muted small">Демонстрационный интерфейс переписки.</p><div class="panel"><div class="chatbox" id="chatbox">${messages.map(m=>`<div class="bubble ${m.me?'me':''}">${esc(m.text)}</div>`).join('')||'<span class="muted small">Пока нет сообщений.</span>'}</div><form id="msgForm" class="row" style="margin-top:10px"><input name="text" placeholder="Сообщение..." required maxlength="1000"><button class="btn primary">Отправить</button></form></div>`;
+  document.getElementById('msgForm').onsubmit=e=>{e.preventDefault();const text=new FormData(e.target).get('text');messages.push({text,me:true});save();render()};
+ }else if(page==='admin'){
+  if(!isAdmin()){v.innerHTML=`<h1>Администрация</h1><div class="notice">Админ-панель доступна только после проверки Telegram ID на сервере. В браузерном предпросмотре права администратора не выдаются.</div><p class="muted small">После подключения backend твой ID ${ADMIN_ID} будет добавлен в список администраторов.</p>`;return}
+  v.innerHTML=`<h1>Администрирование</h1><div class="panel"><h2>Новая услуга / категория</h2><form id="serviceForm" class="row"><input name="service" placeholder="Название" required maxlength="70"><button class="btn primary">Добавить</button></form><div>${services.map((s,i)=>`<div class="item">${esc(s)} <button class="btn" style="float:right;padding:5px 9px" onclick="removeService(${i})">Удалить</button></div>`).join('')}</div></div><div class="panel"><h2>Анкеты на проверке</h2>${drafts.map((p,i)=>`<div class="item"><b>${esc(p.name)}</b><p class="muted small">${esc(p.about)}</p><button class="btn primary" onclick="approve(${i})">Одобрить</button> <button class="btn" onclick="reject(${i})">Отклонить</button></div>`).join('')||'<p class="muted small">Нет заявок.</p>'}</div>`;
+  document.getElementById('serviceForm').onsubmit=e=>{e.preventDefault();services.push(new FormData(e.target).get('service'));save();render()};
+ }
+}
+function approve(i){const p=drafts.splice(i,1)[0];p.status='approved';profiles=profiles.filter(x=>x.id!==p.id);profiles.push(p);const own=load('kp_own',null);if(own?.id===p.id)localStorage.setItem('kp_own',JSON.stringify(p));save();render()}
+function reject(i){const p=drafts.splice(i,1)[0];p.status='rejected';const own=load('kp_own',null);if(own?.id===p.id)localStorage.setItem('kp_own',JSON.stringify(p));save();render()}
+function removeService(i){services.splice(i,1);save();render()}
+function openChat(id){setPage('messages');}
+render();
+</script>
+</body></html>
